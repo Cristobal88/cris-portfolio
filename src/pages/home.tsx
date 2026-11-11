@@ -739,7 +739,7 @@ const CAROUSEL_CARDS = [
     slug: 'fintech-tipping-flow',
     title: 'Propina',
     services: 'Product Design · Fintech',
-    image: '/propina-start.png',
+    image: '/carousel-propina.webp',
     comingSoon: false,
   },
   {
