@@ -5,6 +5,7 @@ const Home            = lazy(() => import('./pages/home'))
 const CaseStudy       = lazy(() => import('./pages/use-case'))
 const Resume          = lazy(() => import('./pages/resume'))
 const PropiDemo       = lazy(() => import('./pages/propi-demo'))
+const LoyaltyDemo     = lazy(() => import('./pages/loyalty-demo'))
 const AsciiFooterPrev = lazy(() => import('./pages/ascii-footer-preview'))
 
 function ScrollToTop() {
@@ -114,6 +115,7 @@ function AppRoutes() {
           <Route path="/work/:slug"  element={<CaseStudy />} />
           <Route path="/resume"      element={<Resume />} />
           <Route path="/demo/propi"        element={<PropiDemo />} />
+          <Route path="/demo/loyalty"      element={<LoyaltyDemo />} />
           <Route path="/preview/ascii-footer" element={<AsciiFooterPrev />} />
         </Routes>
       </Suspense>
