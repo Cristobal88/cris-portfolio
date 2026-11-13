@@ -732,6 +732,58 @@ function PersonalSection() {
   )
 }
 
+// ─── Propina Demo Thumbnail ───────────────────────────────────────────────────
+
+function PropinaDemoThumb() {
+  const containerRef = useRef<HTMLDivElement>(null)
+  const [scale, setScale] = useState(0.55)
+
+  useEffect(() => {
+    const el = containerRef.current
+    if (!el) return
+    const measure = () => {
+      const h = el.offsetHeight
+      setScale((h * 0.88) / DEMO_H)
+    }
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+
+  return (
+    <div ref={containerRef} style={{ position: 'absolute', inset: 0, overflow: 'hidden' }}>
+      {/* gradient background */}
+      <img
+        src="/carousel-propina.png"
+        alt=""
+        draggable={false}
+        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', pointerEvents: 'none' }}
+      />
+      {/* phone shell + iframe */}
+      <div className="carousel-demo-phone" style={{
+        position: 'absolute',
+        top: '50%',
+        left: '50%',
+        width: DEMO_W,
+        height: DEMO_H,
+        transform: `translate(-50%, -50%) scale(${scale})`,
+        transformOrigin: 'center center',
+        borderRadius: 50,
+        overflow: 'hidden',
+        boxShadow: '0 24px 64px rgba(0,0,0,0.45), 0 4px 16px rgba(0,0,0,0.25)',
+        pointerEvents: 'none',
+      }}>
+        <iframe
+          src="/demo/propi?embed"
+          title="Propina Demo"
+          style={{ width: DEMO_W, height: DEMO_H, border: 'none', display: 'block', pointerEvents: 'none' }}
+        />
+      </div>
+    </div>
+  )
+}
+
 // ─── Projects Carousel ────────────────────────────────────────────────────────
 
 const CAROUSEL_CARDS = [
@@ -739,7 +791,7 @@ const CAROUSEL_CARDS = [
     slug: 'fintech-tipping-flow',
     title: 'Propina',
     services: 'Product Design · Fintech',
-    image: '/carousel-propina.webp',
+    image: '/carousel-propina.png',
     comingSoon: false,
   },
   {
@@ -854,11 +906,15 @@ function ProjectsCarousel() {
               background: card.comingSoon ? '#f0f0f0' : '#e8e8e8',
               position: 'relative',
             }}>
-              {card.image && !card.comingSoon && (
+                      {card.slug === 'fintech-tipping-flow' && !card.comingSoon && (
+                <PropinaDemoThumb />
+              )}
+              {card.image && !card.comingSoon && card.slug !== 'fintech-tipping-flow' && (
                 <img
                   src={card.image}
                   alt={card.title}
                   draggable={false}
+                  className="carousel-cover"
                   style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', pointerEvents: 'none' }}
                 />
               )}

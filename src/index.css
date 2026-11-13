@@ -251,14 +251,21 @@ body { font-family: 'Barlow', sans-serif; color: #0d0d0d; -webkit-font-smoothing
 }
 
 /* ── Carousel card image hover zoom ── */
-.carousel-thumb img {
+.carousel-thumb .carousel-cover {
   transition: scale 0.35s cubic-bezier(0.23, 1, 0.32, 1);
 }
-.carousel-card:hover .carousel-thumb img {
-  scale: 1.04;
+.carousel-card:hover .carousel-thumb .carousel-cover {
+  scale: 1.02;
+}
+.carousel-thumb .carousel-demo-phone {
+  transition: scale 0.35s cubic-bezier(0.23, 1, 0.32, 1);
+}
+.carousel-card:hover .carousel-thumb .carousel-demo-phone {
+  scale: 1.01;
 }
 @media (prefers-reduced-motion: reduce) {
-  .carousel-thumb img { transition: none; }
+  .carousel-thumb .carousel-cover,
+  .carousel-thumb .carousel-demo-phone { transition: none; }
 }
 
 /* ── Text input caret blink ── */
