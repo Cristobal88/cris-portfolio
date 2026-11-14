@@ -4,10 +4,18 @@ import {
   ModoButton,
   BankLogo,
   RewardsGemIcon,
+  BackArrowIcon,
+  ComprobanteIcon,
+  ReceiptIcon,
+  DiamondTrio,
+  SuccessCheckmark,
+  ConfirmSlider,
   COLOR,
   RADIUS,
   FONT,
 } from '../modo-ds'
+
+const OVERLAY = COLOR.overlay  // rgba(255,255,255,0.15)
 
 const GREEN = COLOR.green
 const BLUE  = '#0049C4'
@@ -830,7 +838,7 @@ function PaymentScreen({ onBack, onContinue }: { onBack: () => void; onContinue:
           </div>
 
           {/* Monto total */}
-          <div style={{ borderTop: '0.5px solid rgba(18,18,18,0.2)', paddingTop: 4, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div style={{ borderTop: '1px solid #eeeeee', paddingTop: 4, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span style={{ fontSize: 16, fontWeight: 500, fontFamily: FONT.body, lineHeight: '22px', color: '#121212' }}>Monto total</span>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 2 }}>
               <span style={{ fontSize: 20, fontWeight: 700, fontFamily: FONT.body, lineHeight: '28px', color: '#121212' }}>$</span>
@@ -848,7 +856,7 @@ function PaymentScreen({ onBack, onContinue }: { onBack: () => void; onContinue:
           transition={{ type: 'spring', stiffness: 380, damping: 36 }}
           style={{ padding: '0 32px', position: 'relative', zIndex: 1, marginBottom: 20 }}
         >
-          <div style={{ border: '1px solid #FFC738', borderRadius: '20px 0px 18px 20px', padding: 8, display: 'flex', alignItems: 'center', gap: 8, height: 48 }}>
+          <div style={{ background: 'rgba(255,199,56,0.14)', borderRadius: '20px 0px 18px 20px', padding: 8, display: 'flex', alignItems: 'center', gap: 8, height: 48 }}>
             <RewardsGemIcon size={32} />
             <span style={{ flex: 1, color: '#121212', fontSize: 14, fontWeight: 700, lineHeight: '16px', fontFamily: FONT.promo }}>
               Te devolveremos
@@ -937,6 +945,164 @@ function PaymentScreen({ onBack, onContinue }: { onBack: () => void; onContinue:
   )
 }
 
+// ── Confirm Screen ────────────────────────────────────────────────────────────
+function ConfirmScreen({ onBack, onComplete }: { onBack: () => void; onComplete: () => void }) {
+  const [sliderDone, setSliderDone] = useState(false)
+  const firedRef = useRef(false)
+
+  return (
+    <div style={{ position: 'absolute', inset: 0, background: '#fff', borderRadius: 50, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+
+      {/* Safe area spacer — StatusBar is on PhoneShell, not this screen */}
+      <div style={{ height: 62, flexShrink: 0 }} />
+
+      {/* Top app bar */}
+      <div style={{ height: 52, display: 'flex', alignItems: 'center', paddingLeft: 12, paddingRight: 12, flexShrink: 0 }}>
+        <button onClick={onBack} style={{ width: 48, height: 48, background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+          <BackArrowIcon />
+        </button>
+        <span style={{ flex: 1, textAlign: 'center', fontSize: 16, fontWeight: 700, color: '#121212', fontFamily: FONT.body, lineHeight: '22px' }}>
+          Confirmar pago
+        </span>
+        <div style={{ width: 48, flexShrink: 0 }} />
+      </div>
+
+      {/* Content */}
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', overflowY: 'auto', padding: '0 20px' }}>
+
+        {/* Amount */}
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: 4, marginTop: 14, marginBottom: 16 }}>
+          <span style={{ fontSize: 22, fontWeight: 700, lineHeight: '28px', color: '#121212', fontFamily: FONT.body }}>$</span>
+          <span style={{ fontSize: 40, fontWeight: 500, lineHeight: '56px', color: '#121212', fontFamily: FONT.body }}>90.500</span>
+        </div>
+
+        {/* Pagando a */}
+        <span style={{ fontSize: 15, fontWeight: 400, lineHeight: '22px', color: BLUE, fontFamily: FONT.body, marginBottom: 4 }}>Pagando a</span>
+
+        {/* Recipient pill */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: '#fff', borderRadius: 100, padding: '4px 8px 4px 4px', height: 31 }}>
+          <div style={{ width: 28, height: 28, borderRadius: '50%', overflow: 'hidden', flexShrink: 0 }}>
+            <img src="/loyalty-nav/axion-avatar.png" alt="Axion" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+          </div>
+          <span style={{ fontSize: 16, fontWeight: 500, color: '#121212', fontFamily: FONT.body, lineHeight: '22px', whiteSpace: 'nowrap' }}>Axion Energy</span>
+        </div>
+
+        <div style={{ flex: '0 0 48px' }} />
+
+        {/* Con tu tarjeta */}
+        <span style={{ fontSize: 16, fontWeight: 400, lineHeight: '22px', color: BLUE, fontFamily: FONT.body, marginBottom: 6, alignSelf: 'flex-start' }}>Con tu tarjeta</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, alignSelf: 'flex-start', marginBottom: 28 }}>
+          <img src="/logos/visa-logo.svg" alt="Visa" style={{ width: 26, height: 26 }} />
+          <span style={{ fontSize: 16, fontWeight: 500, color: '#121212', fontFamily: FONT.body, lineHeight: '22px' }}>Supervielle Crédito · 1234</span>
+        </div>
+
+        {/* Drag slider */}
+        <ConfirmSlider
+          complete={sliderDone}
+          autoPlay={false}
+          onComplete={() => {
+            if (firedRef.current) return
+            firedRef.current = true
+            setSliderDone(true)
+            onComplete()
+          }}
+        />
+
+        <div style={{ flex: '0 0 24px' }} />
+      </div>
+
+      {/* Home indicator */}
+      <div style={{ height: 34, background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+        <div style={{ width: 134, height: 5, background: '#000', borderRadius: 100 }} />
+      </div>
+    </div>
+  )
+}
+
+// ── Success Screen ─────────────────────────────────────────────────────────────
+function SuccessScreen({ onHome }: { onHome: () => void }) {
+  return (
+    <div style={{ position: 'absolute', inset: 0, background: COLOR.green, borderRadius: 50, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+      <StatusBar onLight={false} background={COLOR.green} />
+
+      {/* Safe area spacer — status bar is absolute so needs explicit space */}
+      <div style={{ height: 62, flexShrink: 0 }} />
+
+      {/* Content — mirrors propina green success screen */}
+      <div style={{ padding: '0 20px', display: 'flex', flexDirection: 'column', flex: 1, overflow: 'hidden' }}>
+
+        {/* Checkmark */}
+        <div style={{ display: 'flex', justifyContent: 'center', marginTop: 40 }}>
+          <SuccessCheckmark autoPlay delay={0} />
+        </div>
+
+        {/* Merchant row */}
+        <div style={{ marginTop: 48 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <div style={{ width: 48, height: 48, borderRadius: '50%', overflow: 'hidden', flexShrink: 0 }}>
+              <img src="/loyalty-nav/axion-avatar.png" alt="Axion" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+            </div>
+            <div style={{ flex: 1 }}>
+              <div style={{ color: 'rgba(255,255,255,0.7)', fontSize: 15, fontWeight: 400, lineHeight: '22px', fontFamily: FONT.body }}>Pagaste a</div>
+              <div style={{ color: '#fff', fontSize: 16, fontWeight: 500, lineHeight: '22px', fontFamily: FONT.body }}>Axion Energy</div>
+            </div>
+            <DiamondTrio />
+          </div>
+          <div style={{ height: '0.5px', background: 'rgba(245,245,245,0.7)', margin: '16px 0' }} />
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span style={{ color: '#fff', fontSize: 16, fontWeight: 500, lineHeight: '22px', fontFamily: FONT.body }}>Total</span>
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: 4 }}>
+              <span style={{ color: '#fff', fontSize: 20, fontWeight: 700, lineHeight: '28px', fontFamily: FONT.body }}>$</span>
+              <span style={{ color: '#fff', fontSize: 32, fontWeight: 500, lineHeight: '44px', fontFamily: FONT.body }}>90.500</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Te devolveremos */}
+        <div style={{ marginTop: 16 }}>
+          <div style={{ background: 'rgba(18,18,18,0.2)', borderRadius: '20px 0px 18px 20px', padding: 8, display: 'flex', alignItems: 'center', gap: 8, height: 48 }}>
+            <RewardsGemIcon size={32} />
+            <span style={{ flex: 1, color: '#fff', fontSize: 14, fontWeight: 700, lineHeight: '16px', fontFamily: FONT.promo }}>Te devolveremos</span>
+            <div style={{ background: '#FFC738', borderRadius: '15px 0px 15px 15px', padding: '0 12px', height: 32, display: 'flex', alignItems: 'center', flexShrink: 0 }}>
+              <span style={{ color: '#121212', fontSize: 14, fontWeight: 700, lineHeight: '16px', fontFamily: FONT.promo }}>$4.500</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Con tu tarjeta */}
+        <div style={{ flex: 1, display: 'flex', alignItems: 'center' }}>
+          <div style={{ width: '100%' }}>
+            <div style={{ color: '#fff', fontSize: 16, fontWeight: 500, lineHeight: '22px', marginBottom: 8, fontFamily: FONT.body }}>Con tu tarjeta</div>
+            <div style={{ border: '0.5px solid #f8f8f8', borderRadius: 20, display: 'flex', alignItems: 'center', paddingLeft: 24, paddingRight: 10, gap: 8, height: 60 }}>
+              <div style={{ width: 36, height: 36, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                <img src="/logos/visa-logo.svg" alt="Visa" style={{ width: 26, height: 26 }} />
+              </div>
+              <span style={{ color: '#fff', fontSize: 16, fontWeight: 500, lineHeight: '22px', fontFamily: FONT.body }}>Supervielle Crédito · 1234</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Buttons */}
+        <div style={{ marginTop: 16, paddingBottom: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
+          <div style={{ display: 'flex', gap: 8, width: '100%' }}>
+            <button style={{ flex: 1, background: 'rgba(18,18,18,0.2)', border: 'none', borderRadius: 20, padding: '10px 0', color: '#fff', fontSize: 16, fontWeight: 500, fontFamily: "'Red Hat Display', sans-serif", display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
+              <ReceiptIcon /><span>Comprobante</span>
+            </button>
+          </div>
+          <button onClick={onHome} style={{ width: '100%', background: 'transparent', border: 'none', padding: '9px 0', color: '#fff', fontSize: 16, fontWeight: 500, fontFamily: "'Red Hat Display', sans-serif", cursor: 'pointer' }}>
+            Ir al Inicio
+          </button>
+        </div>
+      </div>
+
+      {/* Home indicator */}
+      <div style={{ height: 34, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+        <div style={{ width: 134, height: 5, background: 'rgba(255,255,255,0.5)', borderRadius: 100 }} />
+      </div>
+    </div>
+  )
+}
+
 // ── Scanner QR Screen ─────────────────────────────────────────────────────────
 function ScannerScreen({ onBack, onScanned }: { onBack: () => void; onScanned: () => void }) {
   useEffect(() => {
@@ -998,7 +1164,8 @@ function ScannerScreen({ onBack, onScanned }: { onBack: () => void; onScanned: (
 // ── Page ──────────────────────────────────────────────────────────────────────
 export default function LoyaltyDemo() {
   const prefersReducedMotion = useReducedMotion()
-  const [screen, setScreen] = useState<'home' | 'scanner' | 'loading' | 'subscription' | 'payment'>('home')
+  const [screen, setScreen] = useState<'home' | 'scanner' | 'loading' | 'subscription' | 'payment' | 'confirm' | 'success'>('home')
+  const [showProcessing, setShowProcessing] = useState(false)
 
   const contentAnim = prefersReducedMotion
     ? {}
@@ -1013,7 +1180,7 @@ export default function LoyaltyDemo() {
   return (
     <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#1a1a1a', padding: '40px 20px' }}>
       <PhoneShell background="#ffffff">
-        <StatusBar onLight={screen === 'home' || screen === 'loading' || screen === 'payment'} transparent={screen === 'scanner'} background={screen === 'subscription' ? '#031061' : undefined} />
+        <StatusBar onLight={screen === 'home' || screen === 'loading' || screen === 'payment' || screen === 'confirm'} transparent={screen === 'scanner'} background={screen === 'subscription' ? '#031061' : screen === 'success' ? COLOR.green : undefined} />
 
         {/* Scrollable home content */}
         <motion.div
@@ -1087,7 +1254,64 @@ export default function LoyaltyDemo() {
             >
               <PaymentScreen
                 onBack={() => setScreen('subscription')}
-                onContinue={() => setScreen('home')}
+                onContinue={() => setScreen('confirm')}
+              />
+            </motion.div>
+          )}
+          {screen === 'confirm' && (
+            <motion.div
+              key="confirm"
+              variants={prefersReducedMotion ? undefined : slideVariants}
+              initial={prefersReducedMotion ? undefined : 'enter'}
+              animate={prefersReducedMotion ? undefined : 'center'}
+              exit={prefersReducedMotion ? undefined : 'exit'}
+              transition={{ type: 'spring', stiffness: 380, damping: 36 }}
+              style={{ position: 'absolute', inset: 0, zIndex: 104 }}
+            >
+              <ConfirmScreen
+                onBack={() => setScreen('payment')}
+                onComplete={() => {
+                  setShowProcessing(true)
+                  setTimeout(() => {
+                    setScreen('success')
+                    setTimeout(() => setShowProcessing(false), 150)
+                  }, 2000)
+                }}
+              />
+            </motion.div>
+          )}
+          {screen === 'success' && (
+            <motion.div
+              key="success"
+              variants={prefersReducedMotion ? undefined : slideVariants}
+              initial={prefersReducedMotion ? undefined : 'enter'}
+              animate={prefersReducedMotion ? undefined : 'center'}
+              exit={prefersReducedMotion ? undefined : 'exit'}
+              transition={{ type: 'spring', stiffness: 380, damping: 36 }}
+              style={{ position: 'absolute', inset: 0, zIndex: 105 }}
+            >
+              <SuccessScreen onHome={() => setScreen('home')} />
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Processing overlay — fades over confirm while success slides in behind */}
+        <AnimatePresence>
+          {showProcessing && (
+            <motion.div
+              key="processing"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              style={{ position: 'absolute', inset: 0, background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 50, zIndex: 110 }}
+            >
+              <motion.img
+                src="/logos/modo-loader.svg"
+                alt=""
+                style={{ width: 70, height: 70 }}
+                animate={{ rotate: 360 }}
+                transition={{ duration: 1.8, ease: 'linear', repeat: Infinity }}
               />
             </motion.div>
           )}
