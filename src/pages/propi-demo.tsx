@@ -7,6 +7,7 @@ import {
   ConfirmSlider,
   COLOR,
 } from '../modo-ds'
+import { formatARS } from '../modo'
 
 const GREEN = COLOR.green
 
@@ -69,14 +70,6 @@ function easeOut(t: number): number {
   return 1 - Math.pow(1 - t, 3)
 }
 
-// Argentine number format: dot = thousands separator, comma = decimal separator
-// e.g. "1500" → "1.500", "1500,50" → "1.500,50"
-function formatARS(raw: string): string {
-  if (!raw) return ''
-  const [intPart, decPart] = raw.split(',')
-  const formatted = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, '.')
-  return decPart !== undefined ? `${formatted},${decPart}` : formatted
-}
 function seg(t: number, start: number, end: number): number {
   return easeOut(Math.max(0, Math.min(1, (t - start) / (end - start))))
 }
