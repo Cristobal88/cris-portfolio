@@ -732,6 +732,235 @@ function PersonalSection() {
   )
 }
 
+// ─── Propina Demo Thumbnail ───────────────────────────────────────────────────
+
+function PropinaDemoThumb() {
+  const containerRef = useRef<HTMLDivElement>(null)
+  const [scale, setScale] = useState(0.55)
+
+  useEffect(() => {
+    const el = containerRef.current
+    if (!el) return
+    const measure = () => {
+      const h = el.offsetHeight
+      setScale((h * 0.88) / DEMO_H)
+    }
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+
+  return (
+    <div ref={containerRef} style={{ position: 'absolute', inset: 0, overflow: 'hidden' }}>
+      {/* gradient background */}
+      <img
+        src="/carousel-propina.png"
+        alt=""
+        draggable={false}
+        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', pointerEvents: 'none' }}
+      />
+      {/* phone shell + iframe */}
+      <div className="carousel-demo-phone" style={{
+        position: 'absolute',
+        top: '50%',
+        left: '50%',
+        width: DEMO_W,
+        height: DEMO_H,
+        transform: `translate(-50%, -50%) scale(${scale})`,
+        transformOrigin: 'center center',
+        borderRadius: 50,
+        overflow: 'hidden',
+        boxShadow: '0 24px 64px rgba(0,0,0,0.45), 0 4px 16px rgba(0,0,0,0.25)',
+        pointerEvents: 'none',
+      }}>
+        <iframe
+          src="/demo/propi?embed"
+          title="Propina Demo"
+          style={{ width: DEMO_W, height: DEMO_H, border: 'none', display: 'block', pointerEvents: 'none' }}
+        />
+      </div>
+    </div>
+  )
+}
+
+// ─── Projects Carousel ────────────────────────────────────────────────────────
+
+const CAROUSEL_CARDS = [
+  {
+    slug: 'fintech-tipping-flow',
+    title: 'Propina',
+    services: 'Product Design · Fintech',
+    image: '/carousel-propina.png',
+    comingSoon: false,
+  },
+  {
+    slug: 'loyalty-club-payments',
+    title: 'Loyalty Club',
+    services: 'Product Design · Payments',
+    image: '/card-2.png',
+    comingSoon: false,
+  },
+]
+
+// Single shared AudioContext — browsers cap at ~6 concurrent instances,
+// so we reuse one and resume it after any browser-imposed suspension.
+let _clickCtx: AudioContext | null = null
+function getClickCtx(): AudioContext | null {
+  try {
+    type AnyWindow = Window & { webkitAudioContext?: typeof AudioContext }
+    const AC = window.AudioContext ?? (window as AnyWindow).webkitAudioContext
+    if (!AC) return null
+    if (!_clickCtx || _clickCtx.state === 'closed') _clickCtx = new AC()
+    if (_clickCtx.state === 'suspended') _clickCtx.resume()
+    return _clickCtx
+  } catch { return null }
+}
+
+// Synthesize a short mechanical click: highpass noise burst + tone, ~40ms total.
+function playClick() {
+  const ctx = getClickCtx()
+  if (!ctx) return
+  try {
+    const now = ctx.currentTime
+
+    // Noise burst through highpass filter
+    const len = Math.ceil(ctx.sampleRate * 0.009)
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate)
+    const dat = buf.getChannelData(0)
+    for (let i = 0; i < len; i++) dat[i] = Math.random() * 2 - 1
+    const noise = ctx.createBufferSource()
+    noise.buffer = buf
+    const hpf = ctx.createBiquadFilter()
+    hpf.type = 'highpass'; hpf.frequency.value = 3800; hpf.Q.value = 0.7
+    const nGain = ctx.createGain()
+    nGain.gain.setValueAtTime(0.0001, now)
+    nGain.gain.exponentialRampToValueAtTime(0.072, now + 0.002)
+    nGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.009)
+    noise.connect(hpf).connect(nGain).connect(ctx.destination)
+    noise.start(now)
+
+    // Short tone
+    const osc = ctx.createOscillator()
+    osc.frequency.value = 2100
+    const oGain = ctx.createGain()
+    oGain.gain.setValueAtTime(0.0001, now)
+    oGain.gain.exponentialRampToValueAtTime(0.0144, now + 0.012)
+    oGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.03)
+    osc.connect(oGain).connect(ctx.destination)
+    osc.start(now); osc.stop(now + 0.04)
+  } catch { /* ignore */ }
+}
+
+function ProjectsCarousel() {
+  const railRef = useRef<HTMLDivElement>(null)
+  const [dragging, setDragging] = useState(false)
+  const startX = useRef(0)
+  const startScroll = useRef(0)
+
+
+  const playPop = useCallback(() => { playClick() }, [])
+
+  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.currentTarget.setPointerCapture(e.pointerId)
+    startX.current = e.clientX
+    startScroll.current = railRef.current!.scrollLeft
+    setDragging(true)
+  }
+  const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!dragging) return
+    railRef.current!.scrollLeft = startScroll.current - (e.clientX - startX.current)
+  }
+  const onPointerUp = () => setDragging(false)
+
+  return (
+    <div
+      ref={railRef}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerUp}
+      style={{
+        display: 'flex',
+        flexDirection: 'row',
+        gap: 10,
+        overflowX: 'auto',
+        overflowY: 'hidden',
+        scrollbarWidth: 'none',
+        WebkitOverflowScrolling: 'touch' as React.CSSProperties['WebkitOverflowScrolling'],
+        cursor: dragging ? 'grabbing' : 'grab',
+        userSelect: 'none',
+        paddingLeft: 'max(20px, calc((100vw - 700px) / 2 + 20px))',
+        paddingRight: 24,
+        paddingBottom: 4,
+      } as React.CSSProperties}
+    >
+      {CAROUSEL_CARDS.map((card) => {
+        const inner = (
+          <div>
+            {/* Thumbnail */}
+            <div className="carousel-thumb" style={{
+              aspectRatio: '3 / 2',
+              borderRadius: 12,
+              overflow: 'hidden',
+              background: card.comingSoon ? '#f0f0f0' : '#e8e8e8',
+              position: 'relative',
+            }}>
+                      {card.slug === 'fintech-tipping-flow' && !card.comingSoon && (
+                <PropinaDemoThumb />
+              )}
+              {card.image && !card.comingSoon && card.slug !== 'fintech-tipping-flow' && (
+                <img
+                  src={card.image}
+                  alt={card.title}
+                  draggable={false}
+                  className="carousel-cover"
+                  style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', pointerEvents: 'none' }}
+                />
+              )}
+              {card.comingSoon && (
+                <div style={{
+                  position: 'absolute', inset: 0,
+                  display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+                  gap: 8,
+                }}>
+                  <span style={{ fontSize: '1.5rem', opacity: 0.25 }}>✦</span>
+                  <span style={{ fontSize: '0.75rem', fontWeight: 500, color: 'rgba(0,0,0,0.3)', letterSpacing: '0.08em', textTransform: 'uppercase' }}>Coming soon</span>
+                </div>
+              )}
+            </div>
+            {/* Meta */}
+            <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 2 }}>
+              <span style={{ fontSize: '0.875rem', fontWeight: 500, color: card.comingSoon ? 'rgba(0,0,0,0.3)' : '#0d0d0d' }}>{card.title}</span>
+              <span style={{ fontSize: '0.75rem', color: 'rgba(0,0,0,0.38)' }}>{card.services}</span>
+            </div>
+          </div>
+        )
+
+        return (
+          <article
+            key={card.title}
+            className="carousel-card"
+            onMouseEnter={card.comingSoon ? undefined : playPop}
+            style={{
+              flex: '0 0 clamp(300px, 72vw, 860px)',
+              pointerEvents: card.comingSoon ? 'none' : 'auto',
+            }}
+          >
+            {card.slug ? (
+              <a href={`/work/${card.slug}`} draggable={false} style={{ display: 'block', textDecoration: 'none' }}>
+                {inner}
+              </a>
+            ) : inner}
+          </article>
+        )
+      })}
+      {/* trailing spacer */}
+      <div style={{ flex: '0 0 24px' }} />
+    </div>
+  )
+}
+
 // ─── ASCII Footer ─────────────────────────────────────────────────────────────
 
 function AsciiFooter() {
@@ -1066,7 +1295,13 @@ export default function Home() {
               <Card style={{ padding: '16px 24px 32px', margin: '0 auto 100px', maxWidth: 680 }}>
                 {bioPanelMobile}
                 <Divider />
-                <div id="work"><WorkFolders mobile /></div>
+                <div id="work">
+                  <SectionLabel>Selected projects</SectionLabel>
+                  {/* Carousel bleeds past card padding with negative margins */}
+                  <div style={{ margin: '0 -24px' }}>
+                    <ProjectsCarousel />
+                  </div>
+                </div>
                 <Divider />
                 <GitHubActivitySection />
                 <Divider />
@@ -1076,23 +1311,23 @@ export default function Home() {
             </div>
           </div>
         ) : (
-          // ── Desktop: content centered, folders + demo together ──────────────
+          // ── Desktop: content centered, carousel full-bleed ──────────────────
           <div style={{ position: 'relative', paddingTop: 'clamp(120px, 15vh, 180px)', paddingBottom: 100 }}>
-            {/* Main content — truly centered */}
-            <div style={{
-              maxWidth: 700,
-              margin: '0 auto',
-              paddingTop: 0,
-              paddingLeft: 20,
-              paddingRight: 20,
-              paddingBottom: 100,
-            }}>
+            {/* Bio + section label in the constrained column */}
+            <div style={{ maxWidth: 700, margin: '0 auto', paddingLeft: 20, paddingRight: 20 }}>
               {bioPanelContent}
               <Divider />
-              <div>
-                <SectionLabel>Selected projects</SectionLabel>
-                <WorkFolders />
-              </div>
+              <SectionLabel>Selected projects</SectionLabel>
+            </div>
+            {/* Carousel — full viewport width, aligns left edge with content column */}
+            <div id="work" style={{ marginBottom: 32 }}>
+              <ProjectsCarousel />
+            </div>
+            {/* Rest of content back in column */}
+            <div style={{
+              maxWidth: 700, margin: '0 auto',
+              paddingLeft: 20, paddingRight: 20, paddingBottom: 100,
+            }}>
               <Divider />
               <GitHubActivitySection />
               <Divider />

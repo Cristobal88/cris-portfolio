@@ -8,6 +8,9 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Hide scrollbars inside phone shell scroll containers */
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
 @keyframes pulse {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.4; }
@@ -248,6 +251,24 @@ body { font-family: 'Barlow', sans-serif; color: #0d0d0d; -webkit-font-smoothing
 }
 @media (min-width: 1920px) {
   .navbar { padding: 0 44px; }
+}
+
+/* ── Carousel card image hover zoom ── */
+.carousel-thumb .carousel-cover {
+  transition: scale 0.35s cubic-bezier(0.23, 1, 0.32, 1);
+}
+.carousel-card:hover .carousel-thumb .carousel-cover {
+  scale: 1.02;
+}
+.carousel-thumb .carousel-demo-phone {
+  transition: scale 0.35s cubic-bezier(0.23, 1, 0.32, 1);
+}
+.carousel-card:hover .carousel-thumb .carousel-demo-phone {
+  scale: 1.01;
+}
+@media (prefers-reduced-motion: reduce) {
+  .carousel-thumb .carousel-cover,
+  .carousel-thumb .carousel-demo-phone { transition: none; }
 }
 
 /* ── Text input caret blink ── */
