@@ -346,6 +346,32 @@ function PaymentScreen({ onBack, onContinue, loyaltyMode = true }: { onBack: () 
   const drag = useRef<{ startX: number; scrollLeft: number } | null>(null)
   const [grabbing, setGrabbing] = useState(false)
 
+  // Attach move/up listeners to window so drag continues even when pointer
+  // moves outside the carousel element (fixes mouse drag on desktop).
+  const startDrag = (e: React.MouseEvent) => {
+    if (!carouselRef.current) return
+    drag.current = { startX: e.pageX, scrollLeft: carouselRef.current.scrollLeft }
+    setGrabbing(true)
+    // Disable snap while dragging so cards move freely with the pointer
+    carouselRef.current.style.scrollSnapType = 'none'
+
+    const onMove = (ev: MouseEvent) => {
+      if (!drag.current || !carouselRef.current) return
+      ev.preventDefault()
+      carouselRef.current.scrollLeft = drag.current.scrollLeft - (ev.pageX - drag.current.startX)
+    }
+    const onUp = () => {
+      drag.current = null
+      setGrabbing(false)
+      // Re-enable snap on release so it settles on the nearest card
+      if (carouselRef.current) carouselRef.current.style.scrollSnapType = 'x mandatory'
+      window.removeEventListener('mousemove', onMove)
+      window.removeEventListener('mouseup', onUp)
+    }
+    window.addEventListener('mousemove', onMove)
+    window.addEventListener('mouseup', onUp)
+  }
+
   return (
     <div style={{ position: 'absolute', inset: 0, background: '#fff', overflow: 'hidden' }}>
 
@@ -421,19 +447,7 @@ function PaymentScreen({ onBack, onContinue, loyaltyMode = true }: { onBack: () 
             const idx = Math.round(e.currentTarget.scrollLeft / (350 + 8))
             setActiveCard(idx)
           }}
-          onMouseDown={(e) => {
-            if (!carouselRef.current) return
-            drag.current = { startX: e.pageX - carouselRef.current.offsetLeft, scrollLeft: carouselRef.current.scrollLeft }
-            setGrabbing(true)
-          }}
-          onMouseMove={(e) => {
-            if (!drag.current || !carouselRef.current) return
-            e.preventDefault()
-            const x = e.pageX - carouselRef.current.offsetLeft
-            carouselRef.current.scrollLeft = drag.current.scrollLeft - (x - drag.current.startX)
-          }}
-          onMouseUp={() => { drag.current = null; setGrabbing(false) }}
-          onMouseLeave={() => { drag.current = null; setGrabbing(false) }}
+          onMouseDown={startDrag}
           style={{ display: 'flex', gap: 8, overflowX: 'auto', overflowY: 'visible', padding: '28px 20px 0', scrollSnapType: 'x mandatory', cursor: grabbing ? 'grabbing' : 'grab', userSelect: 'none' }}
         >
           {/* Photo cards */}
