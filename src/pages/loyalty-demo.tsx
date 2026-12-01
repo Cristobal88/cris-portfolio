@@ -19,7 +19,7 @@ import {
   BellIcon, ArrowUpIcon, QRIcon, StarIcon, LinkIcon, RechargeIcon, InviteIcon,
   HomeNavIcon, PromosNavIcon, WalletNavIcon, MenuNavIcon,
   LevisAvatar, McDonaldsAvatar, UserCircleAvatar, BnaBankCircle,
-  SectionLabel, ActivityRow, ActivityRowProps, AccountCard, TopAppBar, BottomNav,
+  SectionLabel, ActivityRow, AccountCard, TopAppBar, BottomNav,
 } from '../modo'
 
 const OVERLAY = COLOR.overlay  // rgba(255,255,255,0.15)
@@ -223,6 +223,53 @@ function FeedSection() {
 }
 
 // ── Loading Screen ────────────────────────────────────────────────────────────
+// Skeleton path that traces the MODO M as a pen would write it:
+//   bottom-left pillar → up left side → curve over left peak →
+//   diagonal to center valley → diagonal to right peak →
+//   curve over right peak → down right pillar → bottom-right
+// Cubic bezier curves at the peaks and pillar bottoms match the original
+// rounded corners of the MODO M letterform exactly.
+function ModoReveal() {
+  // Skeleton: a single open path through the center of the M letterform.
+  // Control points derived from the original filled paths' rounded corners.
+  //
+  // Left pillar bottom  → up pillar →  left peak arc  → center V  → right peak arc  → down pillar → right pillar bottom
+  const SKELETON = [
+    "M 11 103",
+    "C 0.4 103, 0.4 97, 0.4 93",   // bottom-left rounded corner
+    "L 0.4 64",                     // up the left pillar
+    "L 7 9",                        // lean left toward peak
+    "C 6 2, 13 -1, 20 3",          // curve over rounded left peak
+    "L 57 56",                      // straight diagonal to center valley
+    "L 94 3",                       // straight diagonal up to right peak
+    "C 101 -1, 108 2, 107 9",      // curve over rounded right peak
+    "L 113.9 64",                   // down the right pillar
+    "L 113.9 93",                   // approaching bottom-right
+    "C 113.9 97, 113.9 103, 103 103", // bottom-right rounded corner
+  ].join(" ")
+
+  return (
+    <svg width="68" height="64" viewBox="0 0 114.272 107" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <motion.path
+        d={SKELETON}
+        fill="none"
+        stroke="#008859"
+        strokeWidth={21}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        animate={{ pathLength: [0, 1, 1, 0, 0] }}
+        transition={{
+          duration: 2.8,
+          times: [0, 0.38, 0.62, 1, 1],
+          ease: 'easeInOut',
+          repeat: Infinity,
+          repeatDelay: 0.15,
+        }}
+      />
+    </svg>
+  )
+}
+
 function LoadingScreen({ onDone }: { onDone: () => void }) {
   useEffect(() => {
     const t = setTimeout(onDone, 2000)
@@ -230,7 +277,7 @@ function LoadingScreen({ onDone }: { onDone: () => void }) {
   }, [onDone])
   return (
     <div style={{ position: 'absolute', inset: 0, background: '#fff', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16 }}>
-      <img src="/loyalty-nav/modo-isotipo.svg" alt="MODO" style={{ width: 56, height: 53 }} />
+      <ModoReveal />
       <span style={{ color: '#121212', fontSize: 16, fontWeight: 500, fontFamily: FONT.body, lineHeight: '22px', textAlign: 'center', whiteSpace: 'pre-line' }}>
         {'Buscando posibles promociones\ny beneficios para este pago'}
       </span>
@@ -334,7 +381,7 @@ function SubscriptionScreen({ onContinue, onLater }: { onContinue: () => void; o
 
 // ── Payment Screen ────────────────────────────────────────────────────────────
 
-function PaymentScreen({ onBack, onContinue }: { onBack: () => void; onContinue: () => void }) {
+function PaymentScreen({ onBack, onContinue, loyaltyMode = true }: { onBack: () => void; onContinue: () => void; loyaltyMode?: boolean }) {
   const [activeCard, setActiveCard] = useState(0)
   const carouselRef = useRef<HTMLDivElement>(null)
   const drag = useRef<{ startX: number; scrollLeft: number } | null>(null)
@@ -359,15 +406,15 @@ function PaymentScreen({ onBack, onContinue }: { onBack: () => void; onContinue:
           <div style={{ width: 48 }} />
         </div>
 
-        {/* ON Axion banner bar */}
-        <div style={{ position: 'relative', height: 36, background: '#f7ebf2', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', marginTop: 4 }}>
+        {/* ON Axion banner bar — only when loyalty active */}
+        {loyaltyMode && <div style={{ position: 'relative', height: 36, background: '#f7ebf2', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', marginTop: 4 }}>
           <img src="/loyalty-nav/payment-banner-ilus.png" alt="" style={{ position: 'absolute', left: 0, top: 0, height: 36, width: 45, objectFit: 'cover', pointerEvents: 'none' }} />
           <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
             <span style={{ fontSize: 12, fontWeight: 700, fontFamily: FONT.promo, lineHeight: '14px', color: '#121212' }}>Esta compra suma</span>
             <span style={{ fontSize: 12, fontWeight: 700, fontFamily: FONT.promo, lineHeight: '14px', color: '#f839af' }}>1 CARGA</span>
             <span style={{ fontSize: 12, fontWeight: 700, fontFamily: FONT.promo, lineHeight: '14px', color: '#121212' }}>en ON Axion</span>
           </div>
-        </div>
+        </div>}
       </div>
 
       {/* Scrollable body */}
@@ -476,7 +523,7 @@ function PaymentScreen({ onBack, onContinue }: { onBack: () => void; onContinue:
 }
 
 // ── Confirm Screen ────────────────────────────────────────────────────────────
-function ConfirmScreen({ onBack, onComplete }: { onBack: () => void; onComplete: () => void }) {
+function ConfirmScreen({ onBack, onComplete, loyaltyMode = true }: { onBack: () => void; onComplete: () => void; loyaltyMode?: boolean }) {
   const [sliderDone, setSliderDone] = useState(false)
   const firedRef = useRef(false)
 
@@ -518,14 +565,16 @@ function ConfirmScreen({ onBack, onComplete }: { onBack: () => void; onComplete:
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginBottom: 24 }}>
           <span style={{ fontSize: 15, fontWeight: 400, lineHeight: '22px', color: GREEN, fontFamily: FONT.body, marginBottom: 2 }}>Pagando a</span>
           <span style={{ fontSize: 16, fontWeight: 500, lineHeight: '22px', color: '#121212', fontFamily: FONT.body, marginBottom: 6 }}>Axion Energy</span>
-          {/* Tag_status — loyalty feedback pill */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 4, background: '#F7EBF2', borderRadius: 6, padding: '4px 8px' }}>
-            <div style={{ width: 20, height: 20, borderRadius: '50%', overflow: 'hidden', flexShrink: 0 }}>
-              <img src="/loyalty-nav/axion-on-avatar.png" alt="Axion ON" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+          {/* Tag_status — loyalty feedback pill, only when loyalty active */}
+          {loyaltyMode && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 4, background: '#F7EBF2', borderRadius: 6, padding: '4px 8px' }}>
+              <div style={{ width: 20, height: 20, borderRadius: '50%', overflow: 'hidden', flexShrink: 0 }}>
+                <img src="/loyalty-nav/axion-on-avatar.png" alt="Axion ON" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              </div>
+              <span style={{ fontSize: 14, fontWeight: 700, lineHeight: '16px', color: '#121212', fontFamily: FONT.promo, whiteSpace: 'nowrap' }}>Suma</span>
+              <span style={{ fontSize: 14, fontWeight: 700, lineHeight: '16px', color: '#F839AF', fontFamily: FONT.promo, whiteSpace: 'nowrap' }}>1 CARGA</span>
             </div>
-            <span style={{ fontSize: 14, fontWeight: 700, lineHeight: '16px', color: '#121212', fontFamily: FONT.promo, whiteSpace: 'nowrap' }}>Suma</span>
-            <span style={{ fontSize: 14, fontWeight: 700, lineHeight: '16px', color: '#F839AF', fontFamily: FONT.promo, whiteSpace: 'nowrap' }}>1 CARGA</span>
-          </div>
+          )}
         </div>
 
         {/* Drag slider */}
@@ -560,13 +609,81 @@ function ConfirmScreen({ onBack, onComplete }: { onBack: () => void; onComplete:
   )
 }
 
+// ── Banner Trigger — "¡Subite a ON!" CTA shown on success when loyalty was skipped ──
+function BannerTrigger({ onPress }: { onPress?: () => void }) {
+  return (
+    <button
+      onClick={onPress}
+      style={{ width: '100%', background: 'none', border: 'none', padding: 0, cursor: 'pointer', display: 'block' }}
+    >
+      <div style={{
+        background: '#031061',
+        borderRadius: 20,
+        border: '1px solid rgba(18,18,18,0.05)',
+        boxShadow: '0px 4px 4px 0px rgba(18,18,18,0.08)',
+        height: 68,
+        display: 'flex', alignItems: 'center',
+        paddingLeft: 100, paddingRight: 16,
+        position: 'relative', overflow: 'hidden',
+      }}>
+        {/* Left image */}
+        <div style={{ position: 'absolute', left: -1, top: -1, width: 80, height: 68, overflow: 'hidden' }}>
+          <img src="/loyalty-nav/banner-trigger-image.png" alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+        </div>
+        {/* Text */}
+        <div style={{ flex: 1, minWidth: 0, textAlign: 'left' }}>
+          <div style={{ fontSize: 14, fontWeight: 700, lineHeight: '20px', color: '#fff', fontFamily: FONT.body }}>¡Subite a ON!</div>
+          <div style={{ fontSize: 13, fontWeight: 400, lineHeight: '19px', color: '#fff', fontFamily: FONT.body, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Suscribite y sumá descuentos</div>
+        </div>
+        {/* Chevron right */}
+        <div style={{ width: 36, height: 36, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <svg width="10" height="17" viewBox="0 0 10 17" fill="none">
+            <path d="M1 1L9 8.5L1 16" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+          </svg>
+        </div>
+      </div>
+    </button>
+  )
+}
+
+// ── Retro Success Screen — shown after retroactive ON subscription ─────────────
+function RetroSuccessScreen({ onHome }: { onHome: () => void }) {
+  return (
+    <div style={{ position: 'absolute', inset: 0, background: '#031061', borderRadius: 50, overflow: 'hidden', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+      <div style={{ height: 62, flexShrink: 0 }} />
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '0 32px' }}>
+        <img
+          src="/loyalty-nav/subscription-on-logo.gif"
+          alt="ON AXION"
+          style={{ width: 241, height: 200, objectFit: 'contain', marginBottom: 32 }}
+        />
+        <div style={{ fontSize: 22, fontWeight: 700, lineHeight: '28px', color: '#fff', fontFamily: FONT.body, textAlign: 'center', marginBottom: 12 }}>
+          ¡Ya sos parte del club ON!
+        </div>
+        <div style={{ fontSize: 15, fontWeight: 400, lineHeight: '22px', color: 'rgba(255,255,255,0.7)', fontFamily: FONT.body, textAlign: 'center' }}>
+          Tu pago fue acreditado y la carga ya fue sumada a tu cuenta.
+        </div>
+      </div>
+      <div style={{ width: '100%', padding: '0 20px 12px' }}>
+        <button
+          onClick={onHome}
+          style={{ width: '100%', background: '#F839AF', border: 'none', borderRadius: 20, padding: '16px 0', color: '#fff', fontSize: 16, fontWeight: 500, fontFamily: FONT.body, cursor: 'pointer' }}
+        >
+          Ir al Inicio
+        </button>
+      </div>
+      <div style={{ height: 34, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+        <div style={{ width: 134, height: 5, background: 'rgba(255,255,255,0.4)', borderRadius: 100 }} />
+      </div>
+    </div>
+  )
+}
+
 // ── Success Screen ─────────────────────────────────────────────────────────────
-function SuccessScreen({ onHome }: { onHome: () => void }) {
+function SuccessScreen({ onHome, onSubscribe, loyaltyMode = true }: { onHome: () => void; onSubscribe?: () => void; loyaltyMode?: boolean }) {
   return (
     <div style={{ position: 'absolute', inset: 0, background: COLOR.green, borderRadius: 50, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-      <StatusBar onLight={false} background={COLOR.green} />
-
-      {/* Safe area spacer — status bar is absolute so needs explicit space */}
+      {/* Safe area spacer — global PhoneShell StatusBar handles color, no internal StatusBar needed */}
       <div style={{ height: 62, flexShrink: 0 }} />
 
       {/* Content — mirrors propina green success screen */}
@@ -587,7 +704,7 @@ function SuccessScreen({ onHome }: { onHome: () => void }) {
               <div style={{ color: 'rgba(255,255,255,0.7)', fontSize: 15, fontWeight: 400, lineHeight: '22px', fontFamily: FONT.body }}>Pagaste a</div>
               <div style={{ color: '#fff', fontSize: 16, fontWeight: 500, lineHeight: '22px', fontFamily: FONT.body }}>Axion Energy</div>
             </div>
-            <DiamondTrio />
+            {loyaltyMode && <DiamondTrio />}
           </div>
           <div style={{ height: '0.5px', background: 'rgba(245,245,245,0.7)', margin: '16px 0' }} />
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -599,18 +716,20 @@ function SuccessScreen({ onHome }: { onHome: () => void }) {
           </div>
         </div>
 
-        {/* Sumaste — loyalty cashback reward banner */}
-        <div style={{ marginTop: 16 }}>
-          <div style={{ background: 'rgba(18,18,18,0.2)', borderRadius: '20px 0 18px 20px', padding: 8, display: 'flex', alignItems: 'center', gap: 8, height: 48 }}>
-            <div style={{ width: 32, height: 32, borderRadius: '50%', overflow: 'hidden', flexShrink: 0 }}>
-              <img src="/loyalty-nav/axion-on-avatar.png" alt="Axion ON" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-            </div>
-            <span style={{ flex: 1, color: '#fff', fontSize: 14, fontWeight: 700, lineHeight: '16px', fontFamily: FONT.promo }}>Sumaste</span>
-            <div style={{ background: '#F839AF', borderRadius: '15px 15px 15px 0', padding: '0 12px', height: 32, display: 'flex', alignItems: 'center', flexShrink: 0 }}>
-              <span style={{ color: '#fff', fontSize: 14, fontWeight: 700, lineHeight: '16px', fontFamily: FONT.promo }}>1 CARGA</span>
+        {/* Sumaste — only when loyalty active, sits right after Total */}
+        {loyaltyMode && (
+          <div style={{ marginTop: 16 }}>
+            <div style={{ background: 'rgba(18,18,18,0.2)', borderRadius: '20px 0 18px 20px', padding: 8, display: 'flex', alignItems: 'center', gap: 8, height: 48 }}>
+              <div style={{ width: 32, height: 32, borderRadius: '50%', overflow: 'hidden', flexShrink: 0 }}>
+                <img src="/loyalty-nav/axion-on-avatar.png" alt="Axion ON" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              </div>
+              <span style={{ flex: 1, color: '#fff', fontSize: 14, fontWeight: 700, lineHeight: '16px', fontFamily: FONT.promo }}>Sumaste</span>
+              <div style={{ background: '#F839AF', borderRadius: '15px 15px 15px 0', padding: '0 12px', height: 32, display: 'flex', alignItems: 'center', flexShrink: 0 }}>
+                <span style={{ color: '#fff', fontSize: 14, fontWeight: 700, lineHeight: '16px', fontFamily: FONT.promo }}>1 CARGA</span>
+              </div>
             </div>
           </div>
-        </div>
+        )}
 
         {/* Con tu tarjeta */}
         <div style={{ flex: 1, display: 'flex', alignItems: 'center' }}>
@@ -625,8 +744,15 @@ function SuccessScreen({ onHome }: { onHome: () => void }) {
           </div>
         </div>
 
+        {/* BannerTrigger — 32px above Comprobante, only when loyalty was skipped */}
+        {!loyaltyMode && (
+          <div style={{ marginBottom: 32 }}>
+            <BannerTrigger onPress={onSubscribe} />
+          </div>
+        )}
+
         {/* Buttons */}
-        <div style={{ marginTop: 16, paddingBottom: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
+        <div style={{ marginTop: 0, paddingBottom: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
           <div style={{ display: 'flex', gap: 8, width: '100%' }}>
             <button style={{ flex: 1, background: 'rgba(18,18,18,0.2)', border: 'none', borderRadius: 20, padding: '10px 0', color: '#fff', fontSize: 16, fontWeight: 500, fontFamily: "'Red Hat Display', sans-serif", display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
               <ReceiptIcon /><span>Comprobante</span>
@@ -707,9 +833,10 @@ function ScannerScreen({ onBack, onScanned }: { onBack: () => void; onScanned: (
 // ── Page ──────────────────────────────────────────────────────────────────────
 export default function LoyaltyDemo() {
   const prefersReducedMotion = useReducedMotion()
-  const [screen, setScreen] = useState<'home' | 'scanner' | 'loading' | 'subscription' | 'payment' | 'confirm' | 'success'>('home')
+  const [screen, setScreen] = useState<'home' | 'scanner' | 'loading' | 'subscription' | 'payment' | 'confirm' | 'success' | 'retro-subscribe' | 'retro-success'>('home')
   const [showProcessing, setShowProcessing] = useState(false)
   const [confirmKey, setConfirmKey] = useState(0)
+  const [loyaltySkipped, setLoyaltySkipped] = useState(false)
 
   const contentAnim = prefersReducedMotion
     ? {}
@@ -724,7 +851,12 @@ export default function LoyaltyDemo() {
   return (
     <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#1a1a1a', padding: '40px 20px' }}>
       <PhoneShell background="#ffffff">
-        <StatusBar onLight={screen === 'home' || screen === 'loading' || screen === 'payment' || screen === 'confirm'} transparent={screen === 'scanner'} background={screen === 'subscription' ? '#031061' : screen === 'success' ? COLOR.green : undefined} />
+        <StatusBar onLight={screen === 'home' || screen === 'loading' || screen === 'payment' || screen === 'confirm'} />
+
+        {/* Home scroll occlusion — white background pinned behind status bar so home content can't scroll into it */}
+        {screen === 'home' && (
+          <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 62, background: '#fff', zIndex: 198, pointerEvents: 'none' }} />
+        )}
 
         {/* Scrollable home content */}
         <motion.div
@@ -781,8 +913,8 @@ export default function LoyaltyDemo() {
               style={{ position: 'absolute', inset: 0, zIndex: 102 }}
             >
               <SubscriptionScreen
-                onContinue={() => setScreen('payment')}
-                onLater={() => setScreen('payment')}
+                onContinue={() => { setLoyaltySkipped(false); setScreen('payment') }}
+                onLater={() => { setLoyaltySkipped(true); setScreen('payment') }}
               />
             </motion.div>
           )}
@@ -797,6 +929,7 @@ export default function LoyaltyDemo() {
               style={{ position: 'absolute', inset: 0, zIndex: 103 }}
             >
               <PaymentScreen
+                loyaltyMode={!loyaltySkipped}
                 onBack={() => setScreen('subscription')}
                 onContinue={() => { setConfirmKey(k => k + 1); setScreen('confirm') }}
               />
@@ -813,6 +946,7 @@ export default function LoyaltyDemo() {
               style={{ position: 'absolute', inset: 0, zIndex: 104 }}
             >
               <ConfirmScreen
+                loyaltyMode={!loyaltySkipped}
                 onBack={() => setScreen('payment')}
                 onComplete={() => {
                   setShowProcessing(true)
@@ -834,7 +968,40 @@ export default function LoyaltyDemo() {
               transition={{ type: 'spring', stiffness: 380, damping: 36 }}
               style={{ position: 'absolute', inset: 0, zIndex: 105 }}
             >
-              <SuccessScreen onHome={() => setScreen('home')} />
+              <SuccessScreen
+                loyaltyMode={!loyaltySkipped}
+                onHome={() => setScreen('home')}
+                onSubscribe={() => setScreen('retro-subscribe')}
+              />
+            </motion.div>
+          )}
+          {screen === 'retro-subscribe' && (
+            <motion.div
+              key="retro-subscribe"
+              variants={prefersReducedMotion ? undefined : slideVariants}
+              initial={prefersReducedMotion ? undefined : 'enter'}
+              animate={prefersReducedMotion ? undefined : 'center'}
+              exit={prefersReducedMotion ? undefined : 'exit'}
+              transition={{ type: 'spring', stiffness: 380, damping: 36 }}
+              style={{ position: 'absolute', inset: 0, zIndex: 106 }}
+            >
+              <SubscriptionScreen
+                onContinue={() => { setLoyaltySkipped(false); setScreen('retro-success') }}
+                onLater={() => setScreen('home')}
+              />
+            </motion.div>
+          )}
+          {screen === 'retro-success' && (
+            <motion.div
+              key="retro-success"
+              variants={prefersReducedMotion ? undefined : slideVariants}
+              initial={prefersReducedMotion ? undefined : 'enter'}
+              animate={prefersReducedMotion ? undefined : 'center'}
+              exit={prefersReducedMotion ? undefined : 'exit'}
+              transition={{ type: 'spring', stiffness: 380, damping: 36 }}
+              style={{ position: 'absolute', inset: 0, zIndex: 107 }}
+            >
+              <RetroSuccessScreen onHome={() => setScreen('home')} />
             </motion.div>
           )}
         </AnimatePresence>

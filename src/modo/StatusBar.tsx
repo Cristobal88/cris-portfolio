@@ -1,16 +1,9 @@
 import React from 'react'
 import { motion } from 'framer-motion'
 
-export function StatusBar({ onLight, transparent = false, background }: { onLight: boolean; transparent?: boolean; background?: string }) {
+export function StatusBar({ onLight }: { onLight: boolean }) {
   return (
     <>
-      {/* Solid background — occludes content scrolling under the status bar */}
-      <div style={{
-        position: 'absolute', inset: '0 0 auto',
-        height: 62, zIndex: 199,
-        background: transparent ? 'transparent' : (background ?? '#ffffff'),
-        pointerEvents: 'none',
-      }} />
       <div className="ios-island" style={{ zIndex: 201 }} />
       <motion.div
         animate={{ color: onLight ? '#000000' : '#ffffff' }}
