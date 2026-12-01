@@ -223,53 +223,6 @@ function FeedSection() {
 }
 
 // ── Loading Screen ────────────────────────────────────────────────────────────
-// Skeleton path that traces the MODO M as a pen would write it:
-//   bottom-left pillar → up left side → curve over left peak →
-//   diagonal to center valley → diagonal to right peak →
-//   curve over right peak → down right pillar → bottom-right
-// Cubic bezier curves at the peaks and pillar bottoms match the original
-// rounded corners of the MODO M letterform exactly.
-function ModoReveal() {
-  // Skeleton: a single open path through the center of the M letterform.
-  // Control points derived from the original filled paths' rounded corners.
-  //
-  // Left pillar bottom  → up pillar →  left peak arc  → center V  → right peak arc  → down pillar → right pillar bottom
-  const SKELETON = [
-    "M 11 103",
-    "C 0.4 103, 0.4 97, 0.4 93",   // bottom-left rounded corner
-    "L 0.4 64",                     // up the left pillar
-    "L 7 9",                        // lean left toward peak
-    "C 6 2, 13 -1, 20 3",          // curve over rounded left peak
-    "L 57 56",                      // straight diagonal to center valley
-    "L 94 3",                       // straight diagonal up to right peak
-    "C 101 -1, 108 2, 107 9",      // curve over rounded right peak
-    "L 113.9 64",                   // down the right pillar
-    "L 113.9 93",                   // approaching bottom-right
-    "C 113.9 97, 113.9 103, 103 103", // bottom-right rounded corner
-  ].join(" ")
-
-  return (
-    <svg width="68" height="64" viewBox="0 0 114.272 107" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <motion.path
-        d={SKELETON}
-        fill="none"
-        stroke="#008859"
-        strokeWidth={21}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        animate={{ pathLength: [0, 1, 1, 0, 0] }}
-        transition={{
-          duration: 2.8,
-          times: [0, 0.38, 0.62, 1, 1],
-          ease: 'easeInOut',
-          repeat: Infinity,
-          repeatDelay: 0.15,
-        }}
-      />
-    </svg>
-  )
-}
-
 function LoadingScreen({ onDone }: { onDone: () => void }) {
   useEffect(() => {
     const t = setTimeout(onDone, 2000)
@@ -277,7 +230,13 @@ function LoadingScreen({ onDone }: { onDone: () => void }) {
   }, [onDone])
   return (
     <div style={{ position: 'absolute', inset: 0, background: '#fff', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16 }}>
-      <ModoReveal />
+      <motion.img
+        src="/logos/modo-loader.svg"
+        alt=""
+        style={{ width: 70, height: 70 }}
+        animate={{ rotate: 360 }}
+        transition={{ duration: 1.8, ease: 'linear', repeat: Infinity }}
+      />
       <span style={{ color: '#121212', fontSize: 16, fontWeight: 500, fontFamily: FONT.body, lineHeight: '22px', textAlign: 'center', whiteSpace: 'pre-line' }}>
         {'Buscando posibles promociones\ny beneficios para este pago'}
       </span>
