@@ -65,6 +65,7 @@ function ScaledPhone({ src, iframeRef }: { src: string; iframeRef?: React.RefObj
         overflow: 'hidden',
         borderRadius: Math.round(50 * scale),
         boxShadow: '0 32px 80px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.06)',
+        transform: 'translateZ(0)',
       }}>
         <div style={{ width: PHONE_W, height: PHONE_H, transformOrigin: 'top left', transform: `scale(${scale})` }}>
           <iframe
