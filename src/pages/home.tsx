@@ -301,7 +301,7 @@ const PROJECTS_DATA = [
   {
     slug: 'loyalty-club-payments',
     title: 'Loyalty Club',
-    image: '/card-2.png',
+    image: '/carousel-loyalty.png',
   },
 ]
 
@@ -784,6 +784,43 @@ function PropinaDemoThumb() {
   )
 }
 
+// ─── Loyalty Demo Thumbnail ───────────────────────────────────────────────────
+
+function LoyaltyDemoThumb() {
+  return (
+    <div style={{ position: 'absolute', inset: 0, overflow: 'hidden' }}>
+      {/* static background — no carousel-cover class so it doesn't scale on hover */}
+      <img
+        src="/loyalty-bg.png"
+        alt=""
+        draggable={false}
+        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', pointerEvents: 'none' }}
+      />
+      {/* phone overlay — scales on hover via carousel-demo-phone class */}
+      <div className="carousel-demo-phone" style={{
+        position: 'absolute',
+        top: '50%',
+        left: '50%',
+        width: 314,
+        height: 680,
+        transform: 'translate(-50%, -50%)',
+        transformOrigin: 'center center',
+        borderRadius: 40,
+        overflow: 'hidden',
+        boxShadow: '0 24px 64px rgba(0,0,0,0.45), 0 4px 16px rgba(0,0,0,0.25)',
+        pointerEvents: 'none',
+      }}>
+        <img
+          src="/loyalty-phone.png"
+          alt=""
+          draggable={false}
+          style={{ width: '100%', height: '100%', objectFit: 'fill', display: 'block' }}
+        />
+      </div>
+    </div>
+  )
+}
+
 // ─── Projects Carousel ────────────────────────────────────────────────────────
 
 const CAROUSEL_CARDS = [
@@ -798,7 +835,7 @@ const CAROUSEL_CARDS = [
     slug: 'loyalty-club-payments',
     title: 'Loyalty Club',
     services: 'Product Design · Payments',
-    image: '/card-2.png',
+    image: '/carousel-loyalty.png',
     comingSoon: false,
   },
 ]
@@ -857,7 +894,7 @@ function ProjectsCarousel() {
   const [dragging, setDragging] = useState(false)
   const startX = useRef(0)
   const startScroll = useRef(0)
-
+  const hasDragged = useRef(false)
 
   const playPop = useCallback(() => { playClick() }, [])
 
@@ -865,11 +902,14 @@ function ProjectsCarousel() {
     e.currentTarget.setPointerCapture(e.pointerId)
     startX.current = e.clientX
     startScroll.current = railRef.current!.scrollLeft
+    hasDragged.current = false
     setDragging(true)
   }
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!dragging) return
-    railRef.current!.scrollLeft = startScroll.current - (e.clientX - startX.current)
+    const dx = e.clientX - startX.current
+    if (Math.abs(dx) > 4) hasDragged.current = true
+    railRef.current!.scrollLeft = startScroll.current - dx
   }
   const onPointerUp = () => setDragging(false)
 
@@ -891,7 +931,7 @@ function ProjectsCarousel() {
         cursor: dragging ? 'grabbing' : 'grab',
         userSelect: 'none',
         paddingLeft: 'max(20px, calc((100vw - 700px) / 2 + 20px))',
-        paddingRight: 24,
+        paddingRight: 'max(20px, calc((100vw - 700px) / 2 + 20px))',
         paddingBottom: 4,
       } as React.CSSProperties}
     >
@@ -909,7 +949,10 @@ function ProjectsCarousel() {
                       {card.slug === 'fintech-tipping-flow' && !card.comingSoon && (
                 <PropinaDemoThumb />
               )}
-              {card.image && !card.comingSoon && card.slug !== 'fintech-tipping-flow' && (
+              {card.slug === 'loyalty-club-payments' && !card.comingSoon && (
+                <LoyaltyDemoThumb />
+              )}
+              {card.image && !card.comingSoon && card.slug !== 'fintech-tipping-flow' && card.slug !== 'loyalty-club-payments' && (
                 <img
                   src={card.image}
                   alt={card.title}
@@ -948,15 +991,18 @@ function ProjectsCarousel() {
             }}
           >
             {card.slug ? (
-              <a href={`/work/${card.slug}`} draggable={false} style={{ display: 'block', textDecoration: 'none' }}>
+              <a
+                href={`/work/${card.slug}`}
+                draggable={false}
+                onClick={(e) => { if (hasDragged.current) e.preventDefault() }}
+                style={{ display: 'block', textDecoration: 'none' }}
+              >
                 {inner}
               </a>
             ) : inner}
           </article>
         )
       })}
-      {/* trailing spacer */}
-      <div style={{ flex: '0 0 24px' }} />
     </div>
   )
 }
