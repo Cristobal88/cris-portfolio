@@ -30,3 +30,8 @@ dist-ssr
 *-preview.html
 *-corrections.html
 *-review.html
+
+# Local reference files and test output
+references/
+test-results/
+Buenos-Aires-ASCII-Footer-Weekend-Guide.md
