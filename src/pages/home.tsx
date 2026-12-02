@@ -786,9 +786,28 @@ function PropinaDemoThumb() {
 
 // ─── Loyalty Demo Thumbnail ───────────────────────────────────────────────────
 
+const LOYALTY_PHONE_W = 314
+const LOYALTY_PHONE_H = 680
+
 function LoyaltyDemoThumb() {
+  const containerRef = useRef<HTMLDivElement>(null)
+  const [scale, setScale] = useState(0.55)
+
+  useEffect(() => {
+    const el = containerRef.current
+    if (!el) return
+    const measure = () => {
+      const h = el.offsetHeight
+      setScale((h * 0.88) / LOYALTY_PHONE_H)
+    }
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+
   return (
-    <div style={{ position: 'absolute', inset: 0, overflow: 'hidden' }}>
+    <div ref={containerRef} style={{ position: 'absolute', inset: 0, overflow: 'hidden' }}>
       {/* static background — no carousel-cover class so it doesn't scale on hover */}
       <img
         src="/loyalty-bg.png"
@@ -801,9 +820,9 @@ function LoyaltyDemoThumb() {
         position: 'absolute',
         top: '50%',
         left: '50%',
-        width: 314,
-        height: 680,
-        transform: 'translate(-50%, -50%)',
+        width: LOYALTY_PHONE_W,
+        height: LOYALTY_PHONE_H,
+        transform: `translate(-50%, -50%) scale(${scale})`,
         transformOrigin: 'center center',
         borderRadius: 40,
         overflow: 'hidden',
