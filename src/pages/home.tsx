@@ -914,23 +914,26 @@ function ProjectsCarousel() {
   const startX = useRef(0)
   const startScroll = useRef(0)
   const hasDragged = useRef(false)
+  const isPressed = useRef(false)
 
   const playPop = useCallback(() => { playClick() }, [])
 
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    e.currentTarget.setPointerCapture(e.pointerId)
+    // Do NOT call setPointerCapture — it redirects click events to the rail div,
+    // preventing <a> onClick from ever firing.
+    isPressed.current = true
     startX.current = e.clientX
     startScroll.current = railRef.current!.scrollLeft
     hasDragged.current = false
     setDragging(true)
   }
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!dragging) return
+    if (!isPressed.current) return
     const dx = e.clientX - startX.current
     if (Math.abs(dx) > 4) hasDragged.current = true
     railRef.current!.scrollLeft = startScroll.current - dx
   }
-  const onPointerUp = () => setDragging(false)
+  const onPointerUp = () => { isPressed.current = false; setDragging(false) }
 
   return (
     <div
