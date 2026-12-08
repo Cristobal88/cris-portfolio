@@ -845,15 +845,15 @@ function LoyaltyDemoThumb() {
 const CAROUSEL_CARDS = [
   {
     slug: 'fintech-tipping-flow',
-    title: 'Propina',
-    services: 'Product Design · Fintech',
+    title: 'Digital Tipping',
+    services: '15K tips · 16% conversion · 30 days',
     image: '/carousel-propina.png',
     comingSoon: false,
   },
   {
     slug: 'loyalty-club-payments',
     title: 'Loyalty Club',
-    services: 'Product Design · Payments',
+    services: '110K+ users · 3x avg redemptions',
     image: '/carousel-loyalty.png',
     comingSoon: false,
   },
