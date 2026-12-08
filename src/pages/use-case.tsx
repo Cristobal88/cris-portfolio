@@ -824,7 +824,7 @@ export default function CaseStudy() {
           </div>
 
           {/* Headline */}
-          <h1 style={{ fontFamily: 'Instrument Serif, serif', fontStyle: 'italic', fontWeight: 400, fontSize: 'clamp(40px, 4.5vw, 72px)', lineHeight: 1.08, letterSpacing: '-0.025em', textWrap: 'balance', color: T1, maxWidth: 900, margin: '0 0 48px' }}>
+          <h1 style={{ fontFamily: "'Red Hat Display', sans-serif", fontWeight: 300, fontSize: 'clamp(36px, 4vw, 64px)', lineHeight: 1.1, letterSpacing: '-0.02em', textWrap: 'balance', color: T1, maxWidth: 900, margin: '0 0 48px' }}>
             {project.outcomeHeadline}
           </h1>
 
@@ -882,7 +882,7 @@ export default function CaseStudy() {
           {project.problemHeadline ? (
             <>
               <div style={{ maxWidth: 720, margin: '0 auto', textAlign: 'center', marginBottom: 64 }}>
-                <h2 style={{ fontFamily: 'Instrument Serif, serif', fontStyle: 'italic', fontWeight: 400, fontSize: 'clamp(30px, 3.2vw, 52px)', lineHeight: 1.12, letterSpacing: '-0.02em', textWrap: 'balance', color: T1, marginBottom: 28 }}>
+                <h2 style={{ fontFamily: "'Red Hat Display', sans-serif", fontWeight: 300, fontSize: 'clamp(26px, 2.8vw, 44px)', lineHeight: 1.14, letterSpacing: '-0.015em', textWrap: 'balance', color: T1, marginBottom: 28 }}>
                   {project.problemHeadline}
                 </h2>
                 {project.problemExpanded.split('\n\n').map((para, i, arr) => (
