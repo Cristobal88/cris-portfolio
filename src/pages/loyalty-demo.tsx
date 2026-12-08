@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect, useRef, useCallback } from 'react'
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 import {
   ModoButton,
@@ -223,11 +223,12 @@ function FeedSection() {
 }
 
 // ── Loading Screen ────────────────────────────────────────────────────────────
-function LoadingScreen({ onDone }: { onDone: () => void }) {
+function LoadingScreen({ onDone, noAutoAdvance }: { onDone: () => void; noAutoAdvance?: boolean }) {
   useEffect(() => {
+    if (noAutoAdvance) return
     const t = setTimeout(onDone, 2000)
     return () => clearTimeout(t)
-  }, [onDone])
+  }, [onDone, noAutoAdvance])
   return (
     <div style={{ position: 'absolute', inset: 0, background: '#fff', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16 }}>
       <motion.img
@@ -496,7 +497,7 @@ function PaymentScreen({ onBack, onContinue, loyaltyMode = true }: { onBack: () 
 }
 
 // ── Confirm Screen ────────────────────────────────────────────────────────────
-function ConfirmScreen({ onBack, onComplete, loyaltyMode = true }: { onBack: () => void; onComplete: () => void; loyaltyMode?: boolean }) {
+function ConfirmScreen({ onBack, onComplete, loyaltyMode = true, autoPlay }: { onBack: () => void; onComplete: () => void; loyaltyMode?: boolean; autoPlay?: boolean }) {
   const [sliderDone, setSliderDone] = useState(false)
   const firedRef = useRef(false)
 
@@ -553,7 +554,7 @@ function ConfirmScreen({ onBack, onComplete, loyaltyMode = true }: { onBack: () 
         {/* Drag slider */}
         <ConfirmSlider
           complete={sliderDone}
-          autoPlay={false}
+          autoPlay={autoPlay ?? false}
           onComplete={() => {
             if (firedRef.current) return
             firedRef.current = true
@@ -746,11 +747,12 @@ function SuccessScreen({ onHome, onSubscribe, loyaltyMode = true }: { onHome: ()
 }
 
 // ── Scanner QR Screen ─────────────────────────────────────────────────────────
-function ScannerScreen({ onBack, onScanned }: { onBack: () => void; onScanned: () => void }) {
+function ScannerScreen({ onBack, onScanned, noAutoAdvance }: { onBack: () => void; onScanned: () => void; noAutoAdvance?: boolean }) {
   useEffect(() => {
+    if (noAutoAdvance) return
     const t = setTimeout(onScanned, 2000)
     return () => clearTimeout(t)
-  }, [onScanned])
+  }, [onScanned, noAutoAdvance])
   return (
     <div style={{ position: 'absolute', inset: 0, background: '#000', overflow: 'hidden' }}>
 
@@ -811,6 +813,71 @@ export default function LoyaltyDemo() {
   const [confirmKey, setConfirmKey] = useState(0)
   const [loyaltySkipped, setLoyaltySkipped] = useState(false)
 
+  const isEmbed = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('embed')
+
+  // When true the current screen was set by a scroll-driven postMessage jump,
+  // so auto-advance timers on scanner/loading are suppressed.
+  // Resets to false whenever the user navigates by tapping buttons.
+  const isScrollJumped = useRef(false)
+
+  // confirmAutoPlay: true when scroll drives the slider on the confirm screen
+  const [confirmAutoPlay, setConfirmAutoPlay] = useState(false)
+
+  // Set screen via user interaction (re-enables auto-advance timers)
+  const setScreenByUser = useCallback((s: Parameters<typeof setScreen>[0]) => {
+    isScrollJumped.current = false
+    setScreen(s)
+  }, [])
+
+  // Jump to a step via postMessage (disables auto-advance timers)
+  // 0=home  1=scanner  2=loading  3=subscription  4=payment  5=confirm  6=success
+  const jumpToLoyaltyStep = useCallback((step: number) => {
+    isScrollJumped.current = true
+    setShowProcessing(false)
+    setLoyaltySkipped(false)
+    setConfirmAutoPlay(false)
+    if      (step <= 0) setScreen('home')
+    else if (step === 1) setScreen('scanner')
+    else if (step === 2) setScreen('loading')
+    else if (step === 3) setScreen('subscription')
+    else if (step === 4) setScreen('payment')
+    else if (step === 5) { setConfirmKey(k => k + 1); setScreen('confirm') }
+    else                  setScreen('success')
+  }, [])
+
+  // Emit current step to parent so annotations stay in sync
+  // 0=home  1=scanner  2=loading  3=subscription  4=payment  5=confirm  6=success
+  useEffect(() => {
+    if (!isEmbed) return
+    const stepMap: Partial<Record<typeof screen, number>> = {
+      home: 0, scanner: 1, loading: 2,
+      subscription: 3, 'retro-subscribe': 3,
+      payment: 4, confirm: 5,
+      success: 6, 'retro-success': 6,
+    }
+    window.parent.postMessage({ type: 'loyalty-step', step: stepMap[screen] ?? 0 }, '*')
+  }, [screen, isEmbed])
+
+  // Receive commands from the parent page
+  useEffect(() => {
+    if (!isEmbed) return
+    const handler = (e: MessageEvent) => {
+      if (e.data?.type === 'loyalty-jump' && typeof e.data.step === 'number') {
+        jumpToLoyaltyStep(e.data.step)
+      }
+      if (e.data?.type === 'loyalty-slider-go') {
+        setConfirmAutoPlay(true)
+      }
+      if (e.data?.type === 'loyalty-complete') {
+        // Scroll-driven fast-path: skip the 2-second processing overlay
+        setShowProcessing(false)
+        setScreen('success')
+      }
+    }
+    window.addEventListener('message', handler)
+    return () => window.removeEventListener('message', handler)
+  }, [isEmbed, jumpToLoyaltyStep])
+
   const contentAnim = prefersReducedMotion
     ? {}
     : { initial: { opacity: 0, y: 10 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.35, ease: 'easeOut' } }
@@ -821,9 +888,8 @@ export default function LoyaltyDemo() {
     exit:   { x: '100%', opacity: 1 },
   }
 
-  return (
-    <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#1a1a1a', padding: '40px 20px' }}>
-      <PhoneShell background="#ffffff">
+  const shellContent = (
+    <PhoneShell background="#ffffff">
         <StatusBar onLight={screen === 'home' || screen === 'loading' || screen === 'payment' || screen === 'confirm'} />
 
         {/* Home scroll occlusion — white background pinned behind status bar so home content can't scroll into it */}
@@ -840,7 +906,7 @@ export default function LoyaltyDemo() {
           <div style={{ height: 62, flexShrink: 0 }} />
           <TopAppBar avatarSrc="/loyalty-nav/avatar-cris.jpg" />
           <CuentasSection />
-          <TransactionalPanel onPagar={() => setScreen('scanner')} />
+          <TransactionalPanel onPagar={() => { setConfirmAutoPlay(false); setScreenByUser('scanner') }} />
           <PromosSection />
           <FeedSection />
           <div style={{ height: 128 }} />
@@ -860,7 +926,11 @@ export default function LoyaltyDemo() {
               transition={{ type: 'spring', stiffness: 380, damping: 36 }}
               style={{ position: 'absolute', inset: 0, zIndex: 100 }}
             >
-              <ScannerScreen onBack={() => setScreen('home')} onScanned={() => setScreen('loading')} />
+              <ScannerScreen
+                noAutoAdvance={isEmbed && isScrollJumped.current}
+                onBack={() => setScreenByUser('home')}
+                onScanned={() => setScreenByUser('loading')}
+              />
             </motion.div>
           )}
           {screen === 'loading' && (
@@ -872,7 +942,9 @@ export default function LoyaltyDemo() {
               transition={{ duration: 0.3, ease: 'easeOut' }}
               style={{ position: 'absolute', inset: 0, zIndex: 101 }}
             >
-              <LoadingScreen onDone={() => setScreen('subscription')} />
+              <LoadingScreen
+                onDone={() => setScreenByUser('subscription')}
+              />
             </motion.div>
           )}
           {screen === 'subscription' && (
@@ -886,8 +958,8 @@ export default function LoyaltyDemo() {
               style={{ position: 'absolute', inset: 0, zIndex: 102 }}
             >
               <SubscriptionScreen
-                onContinue={() => { setLoyaltySkipped(false); setScreen('payment') }}
-                onLater={() => { setLoyaltySkipped(true); setScreen('payment') }}
+                onContinue={() => { setLoyaltySkipped(false); setScreenByUser('payment') }}
+                onLater={() => { setLoyaltySkipped(true); setScreenByUser('payment') }}
               />
             </motion.div>
           )}
@@ -903,8 +975,8 @@ export default function LoyaltyDemo() {
             >
               <PaymentScreen
                 loyaltyMode={!loyaltySkipped}
-                onBack={() => setScreen('subscription')}
-                onContinue={() => { setConfirmKey(k => k + 1); setScreen('confirm') }}
+                onBack={() => setScreenByUser('subscription')}
+                onContinue={() => { setConfirmKey(k => k + 1); setScreenByUser('confirm') }}
               />
             </motion.div>
           )}
@@ -920,7 +992,8 @@ export default function LoyaltyDemo() {
             >
               <ConfirmScreen
                 loyaltyMode={!loyaltySkipped}
-                onBack={() => setScreen('payment')}
+                autoPlay={confirmAutoPlay}
+                onBack={() => setScreenByUser('payment')}
                 onComplete={() => {
                   setShowProcessing(true)
                   setTimeout(() => {
@@ -943,8 +1016,11 @@ export default function LoyaltyDemo() {
             >
               <SuccessScreen
                 loyaltyMode={!loyaltySkipped}
-                onHome={() => setScreen('home')}
-                onSubscribe={() => setScreen('retro-subscribe')}
+                onHome={() => {
+                  if (isEmbed) window.parent.postMessage({ type: 'loyalty-restart' }, '*')
+                  setScreenByUser('home')
+                }}
+                onSubscribe={() => setScreenByUser('retro-subscribe')}
               />
             </motion.div>
           )}
@@ -959,8 +1035,8 @@ export default function LoyaltyDemo() {
               style={{ position: 'absolute', inset: 0, zIndex: 106 }}
             >
               <SubscriptionScreen
-                onContinue={() => { setLoyaltySkipped(false); setScreen('retro-success') }}
-                onLater={() => setScreen('home')}
+                onContinue={() => { setLoyaltySkipped(false); setScreenByUser('retro-success') }}
+                onLater={() => setScreenByUser('home')}
               />
             </motion.div>
           )}
@@ -974,7 +1050,7 @@ export default function LoyaltyDemo() {
               transition={{ type: 'spring', stiffness: 380, damping: 36 }}
               style={{ position: 'absolute', inset: 0, zIndex: 107 }}
             >
-              <RetroSuccessScreen onHome={() => setScreen('home')} />
+              <RetroSuccessScreen onHome={() => setScreenByUser('home')} />
             </motion.div>
           )}
         </AnimatePresence>
@@ -1001,6 +1077,13 @@ export default function LoyaltyDemo() {
           )}
         </AnimatePresence>
       </PhoneShell>
+  )
+
+  if (isEmbed) return shellContent
+
+  return (
+    <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#1a1a1a', padding: '40px 20px' }}>
+      {shellContent}
     </div>
   )
 }

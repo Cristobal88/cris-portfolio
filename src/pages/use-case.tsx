@@ -395,6 +395,315 @@ function TipFlowSection({ annotations }: { visual?: TipFlowVisual; annotations: 
   )
 }
 
+// ── Loyalty flow steps ─────────────────────────────────────────────────────────
+const LOYALTY_VH_PER_STEP = 200  // shorter than propina's 300 — 7 steps fits in 1300vh
+const LOYALTY_STEP_LABELS = ['Home', 'Scan', 'Loading', 'Subscribe', 'Payment', 'Confirm', 'Done']
+const LOYALTY_ANNOTATIONS: Annotation[] = [
+  {
+    screen: 'Home',
+    left: 'Standard MODO home. The user wants to pay for fuel at Axion. No loyalty features anywhere on this screen.',
+    right: 'The goal was to add a loyalty program without making the payment feel heavier.',
+  },
+  {
+    screen: 'Scan',
+    left: 'Tap Pagar, scan the QR. Same as any other payment. MODO is checking the merchant in the background.',
+    right: 'Quick scan. Right after is where the experience changes.',
+  },
+  {
+    screen: 'Loading',
+    left: 'Tap Pagar, scan the QR. Same as any other payment. MODO is checking the merchant in the background.',
+    right: 'Quick scan. Right after is where the experience changes.',
+  },
+  {
+    screen: 'Subscribe',
+    left: 'First visit to this merchant, so the program shows up mid-payment. Join or skip. Either button goes to the same next screen.',
+    right: 'Skipping is as fast as joining. No dead ends.',
+  },
+  {
+    screen: 'Payment',
+    left: 'Joined? A badge shows on the card screen telling you this purchase already counts, before you confirm anything.',
+    right: 'Non-subscribers see the standard payment screen. No extra elements.',
+  },
+  {
+    screen: 'Confirm',
+    left: 'Swipe to pay. The loyalty pill sits under the merchant name so the reward is visible at the last step.',
+    right: 'Drag the slider yourself or keep scrolling.',
+  },
+  {
+    screen: 'Done',
+    left: 'Paid. The loyalty point appears next to the receipt, same screen. No separate notification to track down.',
+    right: null,
+  },
+]
+
+function LoyaltyFlowSection({ annotations }: { annotations: Annotation[] }) {
+  const containerRef  = useRef<HTMLDivElement>(null)
+  const iframeRef     = useRef<HTMLIFrameElement>(null)
+  const [rawProgress, setRawProgress] = useState(0)
+  const [mobileStep,  setMobileStep]  = useState(0)
+  const [isMobile,    setIsMobile]    = useState(false)
+  const [isTablet,    setIsTablet]    = useState(false)
+  const [demoStep,    setDemoStep]    = useState(0)
+  const [tapStep,     setTapStep]     = useState<number | null>(null)
+  const [mode,        setMode]        = useState<'scroll' | 'free'>('scroll')
+  const prevRawProgressRef = useRef(0)
+  const sliderFiredRef     = useRef(false)
+  const completeFiredRef   = useRef(false)
+
+  const steps         = annotations.length          // 7
+  const CONFIRM_STEP  = steps - 2                   // step 5 — confirm screen
+  const SUCCESS_STEP  = steps - 1                   // step 6 — success screen
+
+  useEffect(() => {
+    const w = window.innerWidth
+    setIsMobile(w < 768)
+    setIsTablet(w >= 768 && w < 1024)
+  }, [])
+
+  // Scroll → rawProgress (desktop)
+  useEffect(() => {
+    if (isMobile) return
+    const onScroll = () => {
+      const el = containerRef.current
+      if (!el) return
+      const { top, height } = el.getBoundingClientRect()
+      const travel = height - window.innerHeight
+      if (travel <= 0) return
+      setRawProgress(Math.max(0, Math.min(1, -top / travel)))
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    onScroll()
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [isMobile])
+
+  const scrollStep   = Math.min(steps - 1, Math.floor(rawProgress * steps))
+  const stepProgress = (rawProgress * steps) - scrollStep
+
+  // Push to iframe on step change (desktop) — only while scroll is driving
+  useEffect(() => {
+    if (isMobile || mode === 'free') return
+    if (tapStep === null) {
+      iframeRef.current?.contentWindow?.postMessage({ type: 'loyalty-jump', step: scrollStep }, '*')
+    } else if (scrollStep >= tapStep) {
+      setTapStep(null)
+      iframeRef.current?.contentWindow?.postMessage({ type: 'loyalty-jump', step: scrollStep }, '*')
+    }
+  }, [scrollStep, tapStep, isMobile, mode])
+
+  // Re-enter scroll mode when user scrolls back to the top of the section
+  useEffect(() => {
+    if (mode === 'free' && scrollStep === 0) setMode('scroll')
+  }, [scrollStep, mode])
+
+  // Reset slider/complete fired flags when leaving confirm step
+  useEffect(() => {
+    sliderFiredRef.current   = false
+    completeFiredRef.current = false
+  }, [scrollStep])
+
+  // Fire slider-go at 20% through confirm step, complete at 65%
+  useEffect(() => {
+    if (isMobile || scrollStep !== CONFIRM_STEP || tapStep !== null) return
+    if (!sliderFiredRef.current && stepProgress >= 0.20) {
+      sliderFiredRef.current = true
+      iframeRef.current?.contentWindow?.postMessage({ type: 'loyalty-slider-go' }, '*')
+    }
+    if (!completeFiredRef.current && stepProgress >= 0.65) {
+      completeFiredRef.current = true
+      iframeRef.current?.contentWindow?.postMessage({ type: 'loyalty-complete' }, '*')
+    }
+  }, [stepProgress, scrollStep, CONFIRM_STEP, tapStep, isMobile])
+
+  // Reset demo when user scrolls backward after success so they can replay
+  useEffect(() => {
+    if (isMobile) return
+    const wentBack = rawProgress < prevRawProgressRef.current
+    if (wentBack && demoStep === SUCCESS_STEP && scrollStep === CONFIRM_STEP) {
+      sliderFiredRef.current   = false
+      completeFiredRef.current = false
+      iframeRef.current?.contentWindow?.postMessage({ type: 'loyalty-jump', step: CONFIRM_STEP }, '*')
+    }
+    prevRawProgressRef.current = rawProgress
+  }, [rawProgress, demoStep, scrollStep, CONFIRM_STEP, SUCCESS_STEP, isMobile])
+
+  // Mobile: pills push to iframe
+  useEffect(() => {
+    if (!isMobile) return
+    iframeRef.current?.contentWindow?.postMessage({ type: 'loyalty-jump', step: mobileStep }, '*')
+  }, [mobileStep, isMobile])
+
+  // Track iframe's current screen to sync annotations to taps
+  useEffect(() => {
+    const handler = (e: MessageEvent) => {
+      if (e.data?.type === 'loyalty-step' && typeof e.data.step === 'number') {
+        setDemoStep(e.data.step)
+        if (!isMobile) setTapStep(e.data.step)
+      }
+      if (e.data?.type === 'loyalty-restart') {
+        // User tapped "Ir al Inicio" — stop scroll from overriding the demo.
+        // Annotations follow demoStep (loyalty-step messages) until scroll resets.
+        setMode('free')
+        setTapStep(null)
+      }
+    }
+    window.addEventListener('message', handler)
+    return () => window.removeEventListener('message', handler)
+  }, [isMobile])
+
+  const totalVh  = 100 + (steps - 1) * LOYALTY_VH_PER_STEP
+  // In free mode annotations follow the demo directly (demoStep), not scroll
+  const activeStep   = mode === 'free' ? demoStep : (tapStep ?? scrollStep)
+  const ann          = annotations[activeStep] ?? annotations[0]
+  // Loading step (2) shows the same text as Scan (1) — map to the same key so
+  // AnimatePresence doesn't exit/enter the text between those two steps.
+  const annKey       = activeStep === 2 ? 1 : activeStep
+  const leftProgress = tapStep !== null ? 1 : Math.min(1, stepProgress / LEFT_PHASE)
+  const rightOpacity = tapStep !== null ? 1 : Math.max(0, Math.min(1, (stepProgress - LEFT_PHASE) / (1 - LEFT_PHASE)))
+  const lineFill     = `${rawProgress * 100}%`
+
+  // ── Mobile ─────────────────────────────────────────────────────────────────
+  if (isMobile) {
+    return (
+      <div style={{ padding: '64px 24px 0', display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' }}>
+        <h3 style={{ fontSize: 'clamp(20px, 5vw, 28px)', fontWeight: 500, letterSpacing: '-0.03em', color: T1, margin: '0 0 10px', lineHeight: 1.25 }}>
+          Try it yourself
+        </h3>
+        <p style={{ fontSize: '1rem', lineHeight: 1.75, color: T2, margin: '0 0 28px' }}>
+          Tap through the loyalty flow below.
+        </p>
+        {/* Mobile pill nav */}
+        <div style={{ display: 'flex', gap: 8, marginBottom: 28, flexWrap: 'wrap', justifyContent: 'center' }}>
+          {LOYALTY_STEP_LABELS.map((label, i) => (
+            <button
+              key={i}
+              onClick={() => setMobileStep(i)}
+              style={{
+                padding: '6px 14px', borderRadius: 100, border: 'none', cursor: 'pointer',
+                background: mobileStep === i ? T1 : 'rgba(255,255,255,0.08)',
+                color: mobileStep === i ? '#050505' : T3,
+                fontSize: '0.8125rem', fontWeight: 500, fontFamily: 'Barlow, sans-serif',
+                transition: 'all 0.2s ease',
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <ScaledPhone src="/demo/loyalty?embed" iframeRef={iframeRef} />
+        <div style={{ marginTop: 28, maxWidth: 400 }}>
+          <p style={{ fontSize: '1rem', lineHeight: 1.65, color: T2, margin: 0 }}>{ann.left}</p>
+        </div>
+        <div style={{ paddingBottom: 64 }} />
+      </div>
+    )
+  }
+
+  // ── Tablet layout ──────────────────────────────────────────────────────────
+  if (isTablet) {
+    return (
+      <div ref={containerRef} style={{ height: `${totalVh}vh`, position: 'relative' }}>
+        <div style={{
+          position: 'sticky', top: 0, height: '100vh',
+          display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+          padding: '0 clamp(32px, 5vw, 80px)', boxSizing: 'border-box', gap: 36,
+        }}>
+          <div style={{ textAlign: 'center' }}>
+            <h3 style={{ fontSize: 'clamp(22px, 3vw, 30px)', fontWeight: 500, letterSpacing: '-0.03em', color: T1, margin: '0 0 10px', lineHeight: 1.25 }}>
+              Try it yourself
+            </h3>
+            <p style={{ fontSize: 'clamp(14px, 1.8vw, 17px)', lineHeight: 1.6, color: T3, margin: 0 }}>
+              Scroll to step through the flow, or tap the screens directly.
+            </p>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', gap: 'clamp(24px, 4vw, 64px)', width: '100%', justifyContent: 'center' }}>
+            <div style={{ flex: 1, maxWidth: 360, display: 'flex', alignItems: 'center', gap: 24 }}>
+              <div style={{ position: 'relative', width: 2, height: 80, flexShrink: 0, background: 'rgba(255,255,255,0.10)', borderRadius: 1 }}>
+                <div style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: lineFill, background: T1, borderRadius: 1 }} />
+              </div>
+              <AnimatePresence mode="wait">
+                <motion.p
+                  key={`left-tablet-${annKey}`}
+                  initial={{ opacity: 0, y: 16 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -10 }}
+                  transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+                  style={{ fontSize: 'clamp(16px, 2vw, 22px)', lineHeight: 1.55, color: T1, margin: 0 }}
+                >
+                  <WordByWord text={ann.left} progress={leftProgress} />
+                </motion.p>
+              </AnimatePresence>
+            </div>
+            <div style={{ flexShrink: 0 }}>
+              <ScaledPhone src="/demo/loyalty?embed" iframeRef={iframeRef} />
+            </div>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  // ── Desktop layout ─────────────────────────────────────────────────────────
+  return (
+    <div ref={containerRef} style={{ height: `${totalVh}vh`, position: 'relative' }}>
+      <div style={{
+        position: 'sticky', top: 0, height: '100vh',
+        display: 'flex', flexDirection: 'row', alignItems: 'center',
+        padding: '0 clamp(48px, 6vw, 120px)',
+        gap: 'clamp(32px, 5vw, 80px)',
+        boxSizing: 'border-box',
+      }}>
+
+        {/* Left annotation */}
+        <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 24, justifyContent: 'flex-end' }}>
+          <div style={{ maxWidth: 380, width: '100%', display: 'flex', alignItems: 'center', gap: 24 }}>
+            <div style={{ position: 'relative', width: 2, height: 80, flexShrink: 0, background: 'rgba(255,255,255,0.10)', borderRadius: 1 }}>
+              <div style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: lineFill, background: T1, borderRadius: 1 }} />
+            </div>
+            <AnimatePresence mode="wait">
+              <motion.p
+                key={`left-${annKey}`}
+                initial={{ opacity: 0, y: 16 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
+                transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+                style={{ fontSize: 'clamp(18px, 1.8vw, 24px)', lineHeight: 1.55, color: T1, margin: 0 }}
+              >
+                <WordByWord text={ann.left} progress={leftProgress} />
+              </motion.p>
+            </AnimatePresence>
+          </div>
+        </div>
+
+        {/* Center: phone */}
+        <div style={{ flexShrink: 0 }}>
+          <ScaledPhone src="/demo/loyalty?embed" iframeRef={iframeRef} />
+        </div>
+
+        {/* Right annotation */}
+        <div style={{ flex: 1, display: 'flex', alignItems: 'center' }}>
+          <div style={{ maxWidth: 380, width: '100%' }}>
+            <AnimatePresence mode="wait">
+              {ann.right && (
+                <motion.p
+                  key={`right-${annKey}`}
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: rightOpacity, y: 0 }}
+                  exit={{ opacity: 0, y: -10 }}
+                  transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+                  style={{ fontSize: 'clamp(18px, 1.8vw, 24px)', lineHeight: 1.55, color: T3, margin: 0 }}
+                >
+                  {ann.right}
+                </motion.p>
+              )}
+            </AnimatePresence>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  )
+}
+
 export default function CaseStudy() {
   useThemeColor('#050505')
   const { slug } = useParams<{ slug: string }>()
@@ -449,7 +758,7 @@ export default function CaseStudy() {
   const altVisuals  = project.workVisuals.slice(0, 2)
   const wideVisuals = project.workVisuals.slice(2)
 
-  const hasLiveDemo = slug === 'fintech-tipping-flow'
+  const hasLiveDemo = slug === 'fintech-tipping-flow' || slug === 'loyalty-club-payments'
 
   const tocItems = [
     { id: 'cs-problem',  label: 'The problem' },
@@ -719,26 +1028,32 @@ export default function CaseStudy() {
         </div>
       </section>
 
-      {/* ── Key Decisions ── */}
-      <section id="cs-decisions" className="cs-section" style={{ borderTop: `1px solid rgba(255,255,255,0.05)` }}>
-        <div style={{ maxWidth: 1152, margin: '0 auto', padding: '0 32px' }}>
-          <h2 style={{ fontSize: 'clamp(36px, 4vw, 60px)', fontWeight: 500, letterSpacing: '-0.03em', textWrap: 'balance', color: T1, marginBottom: 48 }}>
-            {project.decisionTitle ?? 'The decision'}
-          </h2>
-          <div style={{ borderTop: `1px solid ${BORDER}` }}>
-            {project.keyDecisions.map((decision, i) => (
-              <div key={i} className="decision-row-3col" style={{ display: 'grid', gridTemplateColumns: '48px 1fr 1.2fr', gap: '0 48px', padding: '36px 0', borderBottom: `1px solid ${BORDER}`, alignItems: 'start' }}>
-                {/* Number */}
-                <span className="decision-num" style={{ fontSize: '1rem', fontWeight: 400, color: T4, paddingTop: 3 }}>{i + 1}</span>
-                {/* Title */}
-                <p style={{ fontSize: 'clamp(17px, 1.6vw, 20px)', fontWeight: 700, lineHeight: 1.35, color: T1, margin: 0 }}>{decision.challenge}</p>
-                {/* Description */}
-                <p style={{ fontSize: 'clamp(13px, 1.1vw, 15px)', lineHeight: 1.7, color: T3, margin: 0 }}>{decision.solution}</p>
-              </div>
-            ))}
+      {/* ── Key Decisions OR Loyalty Live Demo ── */}
+      {slug === 'loyalty-club-payments' ? (
+        <section
+          id="cs-live-demo"
+          style={{ borderTop: `1px solid rgba(255,255,255,0.05)` }}
+        >
+          <LoyaltyFlowSection annotations={LOYALTY_ANNOTATIONS} />
+        </section>
+      ) : (
+        <section id="cs-decisions" className="cs-section" style={{ borderTop: `1px solid rgba(255,255,255,0.05)` }}>
+          <div style={{ maxWidth: 1152, margin: '0 auto', padding: '0 32px' }}>
+            <h2 style={{ fontSize: 'clamp(36px, 4vw, 60px)', fontWeight: 500, letterSpacing: '-0.03em', textWrap: 'balance', color: T1, marginBottom: 48 }}>
+              {project.decisionTitle ?? 'The decision'}
+            </h2>
+            <div style={{ borderTop: `1px solid ${BORDER}` }}>
+              {project.keyDecisions.map((decision, i) => (
+                <div key={i} className="decision-row-3col" style={{ display: 'grid', gridTemplateColumns: '48px 1fr 1.2fr', gap: '0 48px', padding: '36px 0', borderBottom: `1px solid ${BORDER}`, alignItems: 'start' }}>
+                  <span className="decision-num" style={{ fontSize: '1rem', fontWeight: 400, color: T4, paddingTop: 3 }}>{i + 1}</span>
+                  <p style={{ fontSize: 'clamp(17px, 1.6vw, 20px)', fontWeight: 700, lineHeight: 1.35, color: T1, margin: 0 }}>{decision.challenge}</p>
+                  <p style={{ fontSize: 'clamp(13px, 1.1vw, 15px)', lineHeight: 1.7, color: T3, margin: 0 }}>{decision.solution}</p>
+                </div>
+              ))}
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       {/* ── Results ── */}
       <section id="cs-results" className="cs-section" style={{ background: '#080808', borderTop: `1px solid rgba(255,255,255,0.05)` }}>
